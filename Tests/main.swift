@@ -1,0 +1,50 @@
+import Foundation
+var session = Session()
+let hits = session.search(" PSY- cho! ")
+precondition(hits.count == 2 && hits[0].part == "Main riff")
+session.trim = 3
+session.select(hits[0])
+session.current.values[0] = 9
+session.select(hits[1])
+session.select(hits[0])
+let data = try JSONEncoder().encode(session)
+let restored = try Session.decode(data)
+precondition(restored.current.values[0] == 9 && restored.trim == 3)
+print("Search, part edits and recall passed")
+var check = InputCheck()
+check.capture(-68, seconds:1)
+check.capture(-48, seconds:4)
+check.capture(-6, seconds:7)
+precondition(check.threshold == -62)
+check.capture(-0.01, seconds:7.5)
+precondition(check.threshold == nil)
+print("Gate recommendation and clipping rejection passed")
+session.select(Preset.catalog[4])
+session.modernize()
+precondition(session.current.values[15] == 1 && session.original?.values[15] == 2)
+precondition(session.current.id != session.original?.id)
+var invalid = session
+invalid.current.values[25] = 9000
+let bad = try JSONEncoder().encode(invalid)
+precondition((try? Session.decode(bad)) == nil)
+print("Personal variation and invalid snapshot rejection passed")
+let solo = session.search("Reapers").first { $0.part == "Solo" }
+precondition(solo?.values[31] == 0)
+let intro = session.search("Plug in Baby").first { $0.part == "Intro" }
+precondition(intro?.values.last == 0)
+print("Performance experiments start dry")
+let duplicates = [Preset(id:"other",artist:"Another",title:"Psycho",version:"Live",part:"Verse",notes:""),Preset.catalog[0]]
+precondition(session.search("psycho",in:duplicates).map(\.id) == ["other","psycho"])
+precondition(session.search("psycho",in:[Preset(id:"long",title:"Psychosis",part:"Intro",notes:""),duplicates[1]]).first?.id=="psycho")
+let fallback = Preset.suggestion("Unknown","Clean","Lead")
+precondition(fallback.notes.contains("Clean") && fallback.values[15]==0 && fallback.values[13]>300)
+print("Duplicate titles, ranking and suggestions passed")
+var filtered = InputCheck()
+filtered.capture(-74,seconds:1)
+filtered.capture(-50,seconds:4)
+filtered.capture(-12,seconds:7)
+precondition(filtered.threshold == -68)
+filtered.capture(-1,seconds:7)
+filtered.clipped = true
+precondition(filtered.threshold == nil)
+print("Raw overload blocks calibration even with post-filter attenuation")
